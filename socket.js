@@ -4,13 +4,12 @@ const PrivateMessage = require('./models/PrivateMessage');
 const RoomMessage = require('./models/RoomMessage');
 const { encrypt, decrypt } = require('./utils/crypto');
 
-const online = new Map(); // username -> socket.id
+const online = new Map();
 
 module.exports = function setupSocket(io) {
   io.on('connection', (socket) => {
     console.log('New socket connected:', socket.id);
 
-    // Register
     socket.on('register', async ({ username, password }, cb) => {
       try {
         const existing = await User.findOne({ username });
@@ -24,7 +23,7 @@ module.exports = function setupSocket(io) {
       }
     });
 
-    // Login
+
     socket.on('login', async ({ username, password }, cb) => {
       try {
         const user = await User.findOne({ username });
@@ -41,7 +40,7 @@ module.exports = function setupSocket(io) {
       }
     });
 
-    // Private message
+  
     socket.on('private_message', async ({ to, text }, cb) => {
       const from = socket.data.username;
       if (!from) return cb({ ok: false, error: 'Not logged in' });
@@ -54,19 +53,19 @@ module.exports = function setupSocket(io) {
         io.to(toSocketId).emit('private_message', { from, to, text, createdAt: new Date() });
       }
 
-      // Emit to sender separately if needed
+
       socket.emit('private_message', { from, to, text, createdAt: new Date() });
 
       cb({ ok: true });
     });
 
-    // Join room
+
     socket.on('join_room', (room, cb) => {
       socket.join(room);
       cb?.({ ok: true });
     });
 
-    // Room message
+
     socket.on('room_message', async ({ room, text }, cb) => {
       const from = socket.data.username;
       if (!from) return cb({ ok: false, error: 'Not logged in' });
@@ -74,16 +73,14 @@ module.exports = function setupSocket(io) {
       const encrypted = encrypt(text);
       await RoomMessage.create({ room, from, message: encrypted });
 
-      // Emit to all in room except sender to avoid duplicate
       socket.to(room).emit('room_message', { room, from, text, createdAt: new Date() });
 
-      // Emit to sender separately
       socket.emit('room_message', { room, from, text, createdAt: new Date() });
 
       cb({ ok: true });
     });
 
-    // Get history
+
     socket.on('get_history', async ({ type, target }, cb) => {
       try {
         let result = [];
@@ -116,7 +113,7 @@ module.exports = function setupSocket(io) {
       }
     });
 
-    // Disconnect
+
     socket.on('disconnect', () => {
       if (socket.data.username) {
         online.delete(socket.data.username);
